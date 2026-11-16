@@ -1,17 +1,21 @@
 # Docker Compose：一键启动双端 FASTQ 配对修复服务
 #   docker compose up --build
 # 浏览器访问 http://localhost:8000
+# 仪器交付的批次放入 ./inbox/<批次目录>/（两份 gzip FASTQ + 最后写入的
+# manifest.json），在网页上点“扫描收件目录”即可接入配对。
 services:
   web:
     build: .
     ports:
       - "8000:8000"
     volumes:
-      - fastq_data:/data          # 数据卷：上传文件、结果、SQLite 登记库
+      - fastq_data:/data          # 数据卷：上传、受理副本、结果、SQLite 登记库
+      - ./inbox:/inbox:ro         # 收件目录：只读挂载，服务绝不写入
     mem_limit: 128m               # 容器内存上限 128 MiB
     memswap_limit: 128m
     environment:
       MAX_DECOMP_BYTES: "268435456"   # 每份文件解压后上限 256 MiB
+      INBOX_DIR: "/inbox"             # 容器内收件目录（对应宿主 ./inbox）
       # SECRET_KEY: "请在生产环境设置"
     restart: unless-stopped
 

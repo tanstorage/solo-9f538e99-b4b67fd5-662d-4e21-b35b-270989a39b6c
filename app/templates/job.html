@@ -9,6 +9,8 @@
     <dd><span class="badge st-{{ job.status }}">{{ {"queued":"排队中","processing":"处理中","done":"完成","failed":"失败"}[job.status] }}</span>
         {% if job.status in ("queued", "processing") %}<span class="muted">处理中，页面每 3 秒自动刷新</span>{% endif %}</dd>
     <dt>提交时间</dt><dd class="mono">{{ job.created_at }}</dd>
+    <dt>来源</dt>
+    <dd>{% if job.source == "inbox" %}收件目录 · 批次 <span class="mono">{{ job.batch_id }}</span>（配对使用受理副本，源端改删不影响结果）{% else %}网页上传{% endif %}</dd>
     <dt>R1 文件</dt><dd>{{ job.r1_name }}</dd>
     <dt>R2 文件</dt><dd>{{ job.r2_name }}</dd>
     {% if job.status == "done" %}

@@ -1,8 +1,50 @@
 {% extends "base.html" %}
 {% block head %}{% if active %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
 {% block content %}
+<div class="card" id="intake">
+  <h2>收件目录（仪器交付批次接入）</h2>
+  <p class="muted">目录：<span class="mono">{{ inbox_dir }}</span>（只读扫描，绝不写入）。
+    每个批次子目录需含两份 gzip FASTQ 和最后写入的 <span class="mono">manifest.json</span>
+    （批次号、两端文件名、字节数、SHA-256）。两端文件复制核验一致后才受理并自动建配对任务；
+    同批同清单重复扫描 / 并发 / 重启都只对应一个任务，同批号异清单会报冲突。</p>
+  <form method="post" action="{{ url_for('scan_inbox') }}">
+    <button class="btn btn-primary" type="submit">扫描收件目录</button>
+  </form>
+  {% if batches %}
+  <table>
+    <thead>
+      <tr>
+        <th>批次号</th><th>R1 文件</th><th>R2 文件</th><th>状态</th>
+        <th>配对任务</th><th>说明</th><th>更新时间</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in batches %}
+      <tr>
+        <td class="mono">{{ b.batch_id }}</td>
+        <td>{{ b.r1_name }}</td>
+        <td>{{ b.r2_name }}</td>
+        <td>
+          <span class="badge st-{{ b.status }}">{{ {"copying":"收件中","accepted":"已受理","failed":"失败"}[b.status] }}</span>
+          {% if b.conflict_fingerprint %}<span class="badge st-failed">清单冲突</span>{% endif %}
+        </td>
+        <td>{% if b.job_id %}<a class="btn" href="{{ url_for('job_detail', jid=b.job_id) }}">查看任务</a>{% else %}—{% endif %}</td>
+        <td class="muted">
+          {{ b.message }}
+          {% if b.conflict_fingerprint %}检测到同批号不同清单（{{ b.conflict_at }}），已拒绝，维持原受理结果。{% endif %}
+        </td>
+        <td class="mono">{{ b.updated_at }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">尚无收件记录。点击“扫描收件目录”接入仪器交付的批次。</p>
+  {% endif %}
+</div>
+
 <div class="card">
-  <h2>新建配对任务</h2>
+  <h2>新建配对任务（网页上传）</h2>
   <form method="post" action="{{ url_for('create_job') }}" enctype="multipart/form-data">
     <div class="form-row">
       <div class="field">
@@ -27,7 +69,7 @@
   <table>
     <thead>
       <tr>
-        <th>任务 ID</th><th>提交时间</th><th>R1 文件</th><th>R2 文件</th>
+        <th>任务 ID</th><th>提交时间</th><th>来源</th><th>R1 文件</th><th>R2 文件</th>
         <th>状态</th><th class="num">配对数</th><th class="num">缺端 R1</th><th class="num">缺端 R2</th><th></th>
       </tr>
     </thead>
@@ -36,6 +78,7 @@
       <tr>
         <td class="mono">{{ j.id }}</td>
         <td class="mono">{{ j.created_at }}</td>
+        <td>{% if j.source == "inbox" %}收件 <span class="mono">{{ j.batch_id }}</span>{% else %}上传{% endif %}</td>
         <td>{{ j.r1_name }}</td>
         <td>{{ j.r2_name }}</td>
         <td><span class="badge st-{{ j.status }}">{{ {"queued":"排队中","processing":"处理中","done":"完成","failed":"失败"}[j.status] }}</span></td>
@@ -48,7 +91,7 @@
     </tbody>
   </table>
   {% else %}
-  <p class="muted">还没有任务，请先上传两份 gzip FASTQ 文件。</p>
+  <p class="muted">还没有任务，请扫描收件目录或上传两份 gzip FASTQ 文件。</p>
   {% endif %}
 </div>
 {% endblock %}
